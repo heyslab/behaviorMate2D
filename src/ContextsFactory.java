@@ -46,6 +46,10 @@ public final class ContextsFactory {
             cl = new Johntext(
                 context_info, track_length, controller,
                 context_info.getInt("sensor"), tc);
+        } else if (class_name.equals("jacktext")) {
+            cl = new Jacktext(
+                context_info, track_length, controller,
+                context_info.getInt("sensor"), tc);
         } else if (class_name.equals("test")) {
             cl = new TestContext(
                 context_info, track_length, controller,

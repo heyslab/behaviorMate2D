@@ -25,6 +25,7 @@ public class Johntext extends BasicContextList {
     protected String reward_start;
     protected int reward_pin;
     protected int reward_duration;
+    protected int block_len;
     protected float lick_window;
     protected float t_last_lick;
     
@@ -62,6 +63,7 @@ public class Johntext extends BasicContextList {
         this.r0 = rate_params.getFloat("r0", 2.5f);
         this.V0 = rate_params.getFloat("V0", 0.1f);
         this.Vr = rate_params.getFloat("Vr", 2f);
+        this.block_len = rate_params.getInt("block_length", 25);
         // this.o = rate_params.getFloat("o", 0.0f);
         this.lambda0 = this.r0 / this.V0;
         this.c_vol = 0;
@@ -161,7 +163,7 @@ public class Johntext extends BasicContextList {
         boolean lick_off = (time - this.t_last_lick) > this.lick_window;
 
         if (entered) {
-            int block = ((lap - 1) / 30) + 1;
+            int block = ((lap - 1) / this.block_len) + 1;
                 if (block % 2 == 0) {
                     tau = this.tauS;
                 }
