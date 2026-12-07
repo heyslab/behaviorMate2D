@@ -1,3 +1,5 @@
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import processing.data.JSONArray;
 import processing.data.JSONObject;
@@ -16,6 +18,9 @@ public class Jacktext extends BasicContextList {
     protected float t;
     protected float rate_func;
     protected JSONArray taus;
+    protected ArrayList<Float> tauBlock;
+    protected int nextTauIndex;
+    protected int currentTauIndex;
     protected float tau;
     protected float r0;
     protected float V0;
@@ -58,6 +63,13 @@ public class Jacktext extends BasicContextList {
 
         JSONObject rate_params = context_info.getJSONObject("rate_params");
         this.taus = rate_params.getJSONArray("tau");
+        if (this.taus.size() != 3) {
+            throw new IllegalArgumentException(
+                "Jacktext rate_params.tau must contain exactly three values");
+        }
+        this.tauBlock = new ArrayList<Float>();
+        this.nextTauIndex = 0;
+        this.currentTauIndex = -1;
         
         this.r0 = rate_params.getFloat("r0", 2.5f);
         this.V0 = rate_params.getFloat("V0", 0.1f);
@@ -89,11 +101,13 @@ public class Jacktext extends BasicContextList {
         this.event_time = -1;
         this.c_vol = 0;
         this.reward_count = 0;
+        this.currentTauIndex = -1;
         this.reset();
         super.end();
     }
 
     public void trialStart(JSONObject[] msg_buffer) {
+        this.refillTauBlock();
         super.trialStart(msg_buffer);
     }
 
@@ -101,6 +115,7 @@ public class Jacktext extends BasicContextList {
         if (this.count_stops) {
             this.tc.increment_trial();
         }
+        this.currentTauIndex = -1;
         super.stop(time, msg_buffer);
     }
 
@@ -109,9 +124,37 @@ public class Jacktext extends BasicContextList {
     }
 
 
-    public float drawTau(JSONArray taus) {
-        int index = ThreadLocalRandom.current().nextInt(taus.size());
-        return taus.getFloat(index);
+    private void refillTauBlock() {
+        this.tauBlock.clear();
+        this.tauBlock.add(this.taus.getFloat(0));
+        this.tauBlock.add(this.taus.getFloat(0));
+        this.tauBlock.add(this.taus.getFloat(1));
+        this.tauBlock.add(this.taus.getFloat(1));
+        this.tauBlock.add(this.taus.getFloat(1));
+        this.tauBlock.add(this.taus.getFloat(1));
+        this.tauBlock.add(this.taus.getFloat(2));
+        this.tauBlock.add(this.taus.getFloat(2));
+        Collections.shuffle(this.tauBlock);
+        this.nextTauIndex = 0;
+        this.currentTauIndex = -1;
+    }
+
+    public float drawTau() {
+        if (this.nextTauIndex >= this.tauBlock.size()) {
+            this.refillTauBlock();
+        }
+
+        this.currentTauIndex = this.nextTauIndex;
+        this.nextTauIndex++;
+        return this.tauBlock.get(this.currentTauIndex);
+    }
+
+    public ArrayList<Float> getTauBlock() {
+        return this.tauBlock;
+    }
+
+    public int getCurrentTauIndex() {
+        return this.currentTauIndex;
     }
     /**
      * @return An array of 3 integers, representing the red, green, and blue pixels (in the order)
@@ -173,7 +216,7 @@ public class Jacktext extends BasicContextList {
             // START TRIAL
             if ((licked) && (t_lick_start == -1)){
                 this.tc.increment_trial();
-                this.tau = drawTau(this.taus);
+                this.tau = drawTau();
 
                 this.log_json.getJSONObject("context").setFloat("tau", tau);
                 this.log_json.getJSONObject("context").setInt("lap", lap);
@@ -196,9 +239,6 @@ public class Jacktext extends BasicContextList {
             // Reward function
             this.t = time - this.t_lick_start;
             this.rate_func = this.lambda0 * (float) Math.exp(-this.t / tau);
-            this.status = "tau: " + this.tau
-                + " | rewards: " + this.reward_count;
-            
             if (this.event_time == -1) {
                 float dt = (float) expRNG(this.rate_func);
                 this.event_time = this.t + dt;
@@ -229,6 +269,7 @@ public class Jacktext extends BasicContextList {
                 this.c_vol = 0;
                 this.reward_count = 0;
                 this.status = "waiting";
+                this.currentTauIndex = -1;
                 if (active_idx >= 0) {
                     this.getContext(active_idx).disable();
                 }                

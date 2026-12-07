@@ -46,6 +46,16 @@ public final class ContextsFactory {
             cl = new Johntext(
                 context_info, track_length, controller,
                 context_info.getInt("sensor"), tc);
+        } else if (class_name.equals("patch-tone")) {
+            cl = new PatchToneContext(context_info, track_length, controller);
+        } else if (class_name.equals("allo-ego")) {
+            cl = new AlloEgo(
+                context_info, track_length, controller,
+                context_info.getInt("sensor"), tc);
+        } else if (class_name.equals("allo-ego-pretraining")) {
+            cl = new AlloEgoPretraining(
+                context_info, track_length, controller,
+                context_info.getInt("sensor"), tc);
         } else if (class_name.equals("jacktext")) {
             cl = new Jacktext(
                 context_info, track_length, controller,

@@ -400,6 +400,14 @@ public class BasicContextList extends PApplet implements ContextList {
         return this.status;
     }
 
+    public ArrayList<Float> getTauBlock() {
+        return null;
+    }
+
+    public int getCurrentTauIndex() {
+        return -1;
+    }
+
     /**
      *
      * @return The number of contexts wrapped by this BasicContextList.

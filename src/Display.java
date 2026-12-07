@@ -305,6 +305,71 @@ public class Display extends PApplet {
 
     }
 
+    private String formatTau(float tau) {
+        if (tau == (int) tau) {
+            return Integer.toString((int) tau);
+        }
+        return Float.toString(tau);
+    }
+
+    private void drawCurrentTau(PApplet app) {
+        for (ContextList context : this.contextsContainer) {
+            Float tau = context.getCurrentTau();
+            if (tau == null) {
+                continue;
+            }
+            app.pushStyle();
+            app.fill(255);
+            app.textSize(14);
+            app.text("Current tau", 10, 120);
+            app.textSize(26);
+            app.text(formatTau(tau), 10, 151);
+            app.textSize(11);
+            app.text(context.getId(), 10, 173);
+            app.popStyle();
+            return;
+        }
+    }
+
+    private void drawTauBlocks(PApplet app) {
+        int x = 10;
+        int y = 205;
+        int cellWidth = 27;
+        int cellHeight = 18;
+        int columnSpacing = 30;
+        int rowSpacing = 21;
+        int blockSpacing = 72;
+        int blockNumber = 0;
+
+        for (int i = 0; i < this.contextsContainer.size(); i++) {
+            ContextList context = this.contextsContainer.get(i);
+            ArrayList<Float> tauBlock = context.getTauBlock();
+            if (tauBlock == null || tauBlock.isEmpty()) {
+                continue;
+            }
+
+            int blockY = y + blockNumber * blockSpacing;
+            int currentTauIndex = context.getCurrentTauIndex();
+
+            app.textSize(11);
+            app.fill(255);
+            app.text(context.getId() + " tau bag", x, blockY);
+
+            for (int j = 0; j < tauBlock.size(); j++) {
+                int cellX = x + (j % 4) * columnSpacing;
+                int cellY = blockY + 7 + (j / 4) * rowSpacing;
+                boolean current = j == currentTauIndex;
+
+                app.fill(current ? color(255, 215, 0) : color(55, 55, 55));
+                app.rect(cellX, cellY, cellWidth, cellHeight);
+                app.fill(current ? color(0, 0, 0) : color(255, 255, 255));
+                app.text(formatTau(tauBlock.get(j)), cellX + 3, cellY + 13);
+            }
+
+            blockNumber++;
+        }
+    }
+
     void update(PApplet app, float dy, Point position, float time) {
         //float t = app.millis();
         //TODO: running more slow with performance hack
@@ -415,6 +480,9 @@ public class Display extends PApplet {
                     200 + list.getLocation(j).y*this.displayScale, size.x * this.displayScale, size.y*this.displayScale);
             }
         }
+
+        drawCurrentTau(app);
+        drawTauBlocks(app);
 
         app.textSize(14);
         app.fill(color(204,204,0));

@@ -93,6 +93,21 @@ public interface ContextList {
     public abstract String getStatus();
 
     /**
+     * @return Tau values for UI display, or null when this context has no tau bag.
+     */
+    public abstract ArrayList<Float> getTauBlock();
+
+    /**
+     * @return Index of the currently active tau, or -1 when none is active.
+     */
+    public abstract int getCurrentTauIndex();
+
+    /** @return Tau for the current visit, or null when no visit has an active tau. */
+    public default Float getCurrentTau() {
+        return null;
+    }
+
+    /**
      *
      * @return The number of contexts wrapped by the implementer.
      */

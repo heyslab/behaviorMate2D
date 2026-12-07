@@ -39,6 +39,13 @@ class JSONBuffer {
  * for main event loop
  */
 public class TreadmillController extends PApplet {
+    private long trackingFrame;
+    public long getTrackingFrame() { return trackingFrame; }
+    public boolean isBehaviorReady() {
+        return behavior_comm != null && behavior_comm.getStatus() && contextInitialization.isReady();
+    }
+
+    private final ContextInitialization contextInitialization = new ContextInitialization();
 
     /**
      * Next time (ms) to refresh the UI
@@ -446,6 +453,12 @@ public class TreadmillController extends PApplet {
             return false;
         }
 
+        if (!contextInitialization.isReady()) {
+            trialListener.alert("Waiting for context creation: " + contextInitialization.missingIds()
+                + ". Setup is being retried; start again once confirmed.");
+            return false;
+        }
+
         belt_calibration_mode = false;
 
         display.setMouseName(mouse_name);
@@ -510,8 +523,6 @@ public class TreadmillController extends PApplet {
                 msg_buffer[0] = null;
             }
         }
-
-        testComms();
 
         trialListener.started(fWriter.getFile());
 
@@ -1052,6 +1063,16 @@ public class TreadmillController extends PApplet {
      *
      * @throws Exception Display errors in the UI
      */
+    private void trackContextInitialization() {
+        ArrayList<ContextList> required = new ArrayList<ContextList>();
+        for (ContextList context : contexts) {
+            if (behavior_comm != null && context.getComm() == behavior_comm) {
+                required.add(context);
+            }
+        }
+        contextInitialization.begin(required, millis());
+    }
+
     void startComms() throws Exception {
         comms = new ArrayList<UdpClient>();
         position_comm = null;
@@ -1089,17 +1110,21 @@ public class TreadmillController extends PApplet {
             }
         }
 
+        // Test before setup: testComms consumes a reply and must not swallow
+        // a context creation acknowledgement from the startup burst.
+        if ((behavior_comm != null) && (!started)) {
+            testComms();
+        }
         for (int i=0; i < contexts.size(); i++) {
             contexts.get(i).setupComms(comms);
         }
+        trackContextInitialization();
 
         if (position_comm == null) {
             System.out.println("position_comm null");
         }
 
-        if ((behavior_comm != null) && (!started)) {
-           testComms();
-        }
+
     }
 
     /**
@@ -1585,6 +1610,7 @@ public class TreadmillController extends PApplet {
         distance += dy;
 
         position2d.setLocation(new_pos);
+        trackingFrame++;
         if (started) {
             json_buffer.json.setFloat("x", position2d.x);
             json_buffer.json.setFloat("y", position2d.y);
@@ -1701,6 +1727,8 @@ public class TreadmillController extends PApplet {
             if (!behavior_json.isNull("context")) {
                 JSONObject context_json =
                     behavior_json.getJSONObject("context");
+                contextInitialization.acknowledge(
+                    context_json.getString("id", ""), context_json.getString("action", ""));
 
                 if (!context_json.isNull("id")) {
                     String context_id = context_json.getString("id");
@@ -1726,15 +1754,17 @@ public class TreadmillController extends PApplet {
             }
 
             if (!behavior_json.isNull("start_experiment") && (!started)) {
-                Start(behavior_json.getJSONObject(
+                if (Start(behavior_json.getJSONObject(
                         "start_experiment").getString("mouse_name"),
                       behavior_json.getJSONObject(
-                        "start_experiment").getString("experiment_id"));
-                trialListener.disable_controls();
+                        "start_experiment").getString("experiment_id"))) {
+                    trialListener.disable_controls();
+                }
             }
 
             if (!behavior_json.isNull("starting")) {
                 System.out.println("RESETTING COMMS");
+                trackContextInitialization();
                 try {
                     configure_sensors();
                     JSONObject valve_json = setup_valve_json(
@@ -1755,7 +1785,8 @@ public class TreadmillController extends PApplet {
         }
 
         long _millis = millis();
-        if ((!started) &&
+        contextInitialization.retry(_millis);
+        if ((!started) && contextInitialization.isReady() &&
             (behavior_comm != null) &&
             (_millis > (comms_check_time + comms_check_interval))) {
 
@@ -1792,7 +1823,7 @@ public class TreadmillController extends PApplet {
 
         float dy = updatePosition(time);
 
-        if (started) {
+        if (started && contextInitialization.isReady()) {
             for (int i=0; i < contexts.size(); i++) {
                 contexts.get(i).check(position2d, time, lap_count,
                                       lick_count, sensor_counts, msg_buffer);
@@ -1829,6 +1860,7 @@ public class TreadmillController extends PApplet {
      *                       reset to the behavior controller
      */
     public void resetArduino(boolean hardware_reset) {
+        trackContextInitialization();
         JSONObject resetArduino = new JSONObject();
         resetArduino.setJSONObject("communicator", new JSONObject());
         resetArduino.getJSONObject("communicator").setString("action", "reset");

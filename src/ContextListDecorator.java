@@ -69,6 +69,18 @@ public class ContextListDecorator implements ContextList {
         return this.context_list.getStatus();
     }
 
+    public ArrayList<Float> getTauBlock() {
+        return this.context_list.getTauBlock();
+    }
+
+    public int getCurrentTauIndex() {
+        return this.context_list.getCurrentTauIndex();
+    }
+
+    public Float getCurrentTau() {
+        return this.context_list.getCurrentTau();
+    }
+
     public int size() {
         return this.context_list.size();
     }

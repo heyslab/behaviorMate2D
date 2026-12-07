@@ -17,17 +17,13 @@ def valves(msg, comm):
         }))
 
 def contexts(msg, comm):
-    if msg['action'] == 'start':
+    if msg['action'] == 'create':
+        comm.sendMessage(json.dumps({'context': {'action': 'created', 'id': msg['id']}}))
+    elif msg['action'] == 'start':
         comm.sendMessage(json.dumps({
             'context': {
                 'action': 'start',
                 'id': msg['id']
-            }
-        }))
-        comm.sendMessage(json.dumps({
-            'valve': {
-                'action': 'open',
-                'pin': 52
             }
         }))
     elif msg['action'] == 'stop':
